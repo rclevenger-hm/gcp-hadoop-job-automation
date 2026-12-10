@@ -11,6 +11,18 @@ from google.oauth2 import id_token
 import requests
 
 
+SUBMIT_RECOVERY = (
+    'Submission outcome unknown: the job may have been admitted. '
+    'If you retry, use the same idempotency key and unchanged job file.'
+)
+TRANSPORT_ERRORS = (
+    requests.exceptions.Timeout,
+    requests.exceptions.ConnectionError,
+    requests.exceptions.ChunkedEncodingError,
+    requests.exceptions.ContentDecodingError,
+)
+
+
 def token(audience, service_account=None):
     transport = Request()
     if service_account:
@@ -65,8 +77,21 @@ def main():
         elif args.command == 'logs':
             path += '/logs'
             query = {k: getattr(args, k) for k in ['segment', 'offset', 'limit']}
-    result = requests.request(method, url + path, json=payload, params=query, headers=headers, timeout=60, allow_redirects=False)
+    try:
+        result = requests.request(method, url + path, json=payload, params=query, headers=headers, timeout=60, allow_redirects=False)
+    except TRANSPORT_ERRORS:
+        # A lost response does not mean the server failed to record a write.
+        if args.command == 'submit':
+            print(SUBMIT_RECOVERY, file=sys.stderr)
+        elif args.command == 'cancel':
+            print('Cancellation outcome unknown. Check the recorded job status before retrying.', file=sys.stderr)
+        else:
+            print('No usable response from the API. Check connectivity and try again.', file=sys.stderr)
+        return 1
+
     print(result.text)
+    if args.command == 'submit' and 500 <= result.status_code < 600:
+        print(SUBMIT_RECOVERY, file=sys.stderr)
     return 0 if 200 <= result.status_code < 300 else 1
 
 
