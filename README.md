@@ -36,7 +36,7 @@ python scripts/client.py --url "$API_URL" --impersonate "$CALLER_SERVICE_ACCOUNT
 python scripts/client.py --url "$API_URL" --impersonate "$CALLER_SERVICE_ACCOUNT" cancel "$JOB_ID"
 ```
 
-A new admission returns HTTP 202. A same-key replay returns 200 without consuming another daily job unit. Use the same key after a transport error; a different key requests a different job. Choose a fresh output directory for each logical run.
+A new admission returns HTTP 202. A same-key replay returns 200 without consuming another daily job unit. Use the same key and unchanged job file after a transport error or server error; a different key requests a different job. The client reports an unknown submission outcome on stderr and does not retry automatically. Any HTTP response body remains on stdout. Choose a fresh output directory for each logical run.
 
 ## Recovery semantics
 
